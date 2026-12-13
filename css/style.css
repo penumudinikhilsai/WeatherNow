@@ -1,0 +1,1073 @@
+/* ============================================================
+   WeatherNow — css/style.css
+   ------------------------------------------------------------
+   A mobile-first, dependency-free stylesheet.
+   Deep blue gradient backdrop + clean white weather cards.
+
+   TABLE OF CONTENTS
+   01. Design tokens
+   02. Reset & base
+   03. Utilities (container, visually-hidden, [hidden])
+   04. Header
+   05. Search
+   06. Alerts
+   07. Loading + skeleton
+   08. Empty state
+   09. Current weather card
+   10. Metric grid
+   11. 7-day forecast
+   12. Footer
+   13. Keyframes & reduced motion
+   ============================================================ */
+
+
+/* ------------------------------------------------------------
+   01. DESIGN TOKENS
+   One place for color, spacing, radii and shadows. Change a
+   value here and the whole UI follows — that is the point of
+   custom properties.
+   ------------------------------------------------------------ */
+:root {
+  /* Brand / background blues */
+  --blue-900: #071a33;
+  --blue-800: #0b2545;
+  --blue-700: #123a6b;
+  --blue-600: #1b4f9c;
+  --blue-500: #2563eb;
+  --blue-400: #3b82f6;
+  --sky-300: #7dd3fc;
+
+  /* Text on white cards */
+  --ink: #0b2545;
+  --ink-body: #1e293b;
+  --ink-soft: #475569;
+  --ink-muted: #64748b;
+
+  /* Surfaces */
+  --card: rgba(255, 255, 255, 0.94);
+  --card-flat: #ffffff;
+  --surface-subtle: #f8fafc;
+  --line: rgba(15, 23, 42, 0.08);
+  --line-strong: rgba(15, 23, 42, 0.14);
+
+  /* Shape */
+  --radius-xl: 24px;
+  --radius-lg: 20px;
+  --radius-md: 14px;
+  --radius-sm: 10px;
+  --radius-pill: 999px;
+
+  /* Elevation */
+  --shadow-card: 0 1px 2px rgba(7, 26, 51, 0.06),
+                 0 18px 40px -12px rgba(7, 26, 51, 0.35);
+  --shadow-float: 0 18px 34px -10px rgba(7, 26, 51, 0.45);
+
+  /* Typography */
+  --font-sans: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto,
+               "Helvetica Neue", Arial, sans-serif;
+
+  /* Focus ring color: dark by default (visible on white cards).
+     Light surfaces on the gradient get their own override. */
+  --focus: #0b2545;
+
+  /* Shared easing so all motion feels related */
+  --ease-out: cubic-bezier(0.16, 0.84, 0.44, 1);
+}
+
+
+/* ------------------------------------------------------------
+   02. RESET & BASE
+   Small reset: predictable box sizing, kill default margins on
+   elements we control, and set the gradient backdrop.
+   ------------------------------------------------------------ */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  /* Column flex + .main { flex: 1 } keeps the footer at the
+     bottom even when the page is short. */
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+
+  /* Layered background: two soft radial "glows" over a linear
+     gradient. Layer order = first listed is on top. */
+  background-color: var(--blue-700);
+  background-image:
+    radial-gradient(60rem 30rem at 85% -10%, rgba(96, 165, 250, 0.38), transparent 60%),
+    radial-gradient(45rem 25rem at 0% 105%, rgba(14, 165, 233, 0.28), transparent 60%),
+    linear-gradient(165deg, #071a33 0%, #0f3260 45%, #1d5aa8 100%);
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+
+  font-family: var(--font-sans);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+h1, h2, h3, p, ul, dl, dd, figure {
+  margin: 0;
+}
+
+ul {
+  padding: 0;
+  list-style: none;
+}
+
+a {
+  color: inherit;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+svg {
+  display: block;
+}
+
+::selection {
+  background: rgba(125, 211, 252, 0.55);
+  color: var(--blue-900);
+}
+
+
+/* ------------------------------------------------------------
+   03. UTILITIES
+   ------------------------------------------------------------ */
+.container {
+  width: 100%;
+  max-width: 1120px;
+  margin-inline: auto;
+  padding-inline: clamp(1rem, 4vw, 2rem);
+}
+
+/* Accessible hiding: invisible on screen, still read by
+   screen readers (unlike display:none). */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* `hidden` is used by JS to switch UI states. Several components
+   below set `display: grid/flex`, which would beat the browser's
+   default `[hidden] { display: none }`. This rule guarantees the
+   attribute always wins. */
+[hidden] {
+  display: none !important;
+}
+
+/* Global keyboard focus ring. `:where()` keeps specificity at 0,
+   so any component can override it without !important. */
+:where(a, button, input, [tabindex]):focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+  border-radius: var(--radius-sm);
+}
+
+/* Skip link: off-screen until focused with Tab. */
+.skip-link {
+  position: absolute;
+  top: -100px;
+  left: 1rem;
+  z-index: 100;
+  padding: 0.6rem 1rem;
+  background: var(--card-flat);
+  color: var(--blue-800);
+  font-weight: 600;
+  text-decoration: none;
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-float);
+  transition: top 0.2s var(--ease-out);
+}
+
+.skip-link:focus {
+  top: 1rem;
+}
+
+.main {
+  flex: 1;
+  padding-block: clamp(1.25rem, 4vw, 2.5rem) clamp(2rem, 5vw, 3rem);
+}
+
+
+/* ------------------------------------------------------------
+   04. HEADER
+   ------------------------------------------------------------ */
+.site-header {
+  padding-block: 1.1rem;
+}
+
+.site-header__inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: #ffffff;
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+}
+
+.brand__mark {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  color: var(--sky-300);
+}
+
+.brand__accent {
+  color: var(--sky-300);
+}
+
+.site-header__tagline {
+  font-size: 0.85rem;
+  color: rgba(224, 242, 254, 0.75);
+}
+
+/* Light background -> light focus ring */
+.brand:focus-visible {
+  border-radius: var(--radius-sm);
+  outline-color: #ffffff;
+}
+
+@media (max-width: 560px) {
+  .site-header__tagline {
+    display: none;
+  }
+}
+
+
+/* ------------------------------------------------------------
+   05. SEARCH
+   ------------------------------------------------------------ */
+.search {
+  max-width: 760px;
+  margin-inline: auto;
+  text-align: center;
+}
+
+.search__title {
+  font-size: clamp(1.6rem, 4.5vw, 2.5rem);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: #ffffff;
+  text-wrap: balance;
+}
+
+.search__subtitle {
+  margin-top: 0.6rem;
+  font-size: clamp(0.95rem, 2vw, 1.05rem);
+  color: rgba(224, 242, 254, 0.85);
+  text-wrap: pretty;
+}
+
+/* The pill itself acts as the visual "input" border. */
+.search-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: clamp(1.25rem, 3vw, 1.75rem);
+  padding: 0.5rem;
+  background: rgba(255, 255, 255, 0.97);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-float);
+  text-align: left;
+}
+
+.search-form__field {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+  padding: 0.15rem 0.6rem;
+  border-radius: var(--radius-pill);
+  transition: box-shadow 0.2s var(--ease-out);
+}
+
+/* The whole field highlights when the input inside it is focused. */
+.search-form__field:focus-within {
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.35);
+}
+
+.search-form__icon {
+  flex: none;
+  font-size: 1rem;
+  opacity: 0.55;
+}
+
+.search-form__input {
+  width: 100%;
+  min-width: 0;
+  padding: 0.65rem 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 1rem; /* 16px: prevents iOS auto-zoom on focus */
+}
+
+.search-form__input::placeholder {
+  color: #94a3b8;
+}
+
+/* The pill already shows focus, so suppress the input's own ring. */
+.search-form__input:focus-visible {
+  outline: none;
+}
+
+/* ----- Button ----- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 1.4rem;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(135deg, var(--blue-500), #0ea5e9);
+  color: #ffffff;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 8px 18px -6px rgba(14, 116, 233, 0.7);
+  transition: transform 0.18s var(--ease-out),
+              box-shadow 0.18s var(--ease-out),
+              opacity 0.18s var(--ease-out);
+}
+
+.btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 12px 24px -8px rgba(14, 116, 233, 0.85);
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(0) scale(0.99);
+}
+
+.btn:disabled {
+  cursor: progress;
+  opacity: 0.8;
+}
+
+.btn:focus-visible {
+  outline-color: var(--blue-800);
+}
+
+/* Spinner: a circle with one colored border side, rotated.
+   Hidden by default; JS adds .is-loading to the button. */
+.spinner {
+  display: inline-block;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border: 2px solid rgba(255, 255, 255, 0.45);
+  border-top-color: #ffffff;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+
+.btn .spinner {
+  display: none;
+  width: 16px;
+  height: 16px;
+}
+
+.btn.is-loading .spinner {
+  display: inline-block;
+}
+
+.btn.is-loading .btn__label {
+  opacity: 0.75;
+}
+
+.search__hint {
+  margin-top: 0.85rem;
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: rgba(224, 242, 254, 0.7);
+  text-wrap: pretty;
+}
+
+@media (min-width: 560px) {
+  .search-form {
+    flex-direction: row;
+    align-items: center;
+    border-radius: var(--radius-pill);
+  }
+
+  .search-form__field {
+    flex: 1;
+  }
+
+  .btn {
+    width: auto;
+  }
+}
+
+
+/* ------------------------------------------------------------
+   06. ALERTS
+   ------------------------------------------------------------ */
+.alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  max-width: 760px;
+  margin: 1rem auto 0;
+  padding: 0.85rem 1rem;
+  border-radius: var(--radius-md);
+  font-size: 0.9rem;
+  line-height: 1.5;
+  text-align: left;
+  animation: rise-in 0.3s var(--ease-out) both;
+}
+
+.alert--error {
+  background: #fff1f2;
+  color: #9f1239;
+  border: 1px solid #fecdd3;
+  border-left: 4px solid #e11d48;
+}
+
+.alert__icon {
+  flex: none;
+  line-height: 1.35;
+}
+
+
+/* ------------------------------------------------------------
+   07. LOADING + SKELETON
+   A skeleton mirrors the real layout so the page does not jump
+   when data arrives. The shimmer is one animated gradient.
+   ------------------------------------------------------------ */
+.loading {
+  display: grid;
+  gap: 1rem;
+  margin-top: clamp(1.5rem, 4vw, 2.5rem);
+}
+
+.skeleton {
+  border-radius: var(--radius-sm);
+  background-color: #e5edf7;
+  background-image: linear-gradient(
+    90deg,
+    #e5edf7 25%,
+    #f4f8fd 37%,
+    #e5edf7 63%
+  );
+  background-size: 400% 100%;
+  background-repeat: no-repeat;
+  animation: shimmer 1.6s ease-in-out infinite;
+}
+
+.skeleton-card {
+  display: grid;
+  gap: 1.15rem;
+  padding: clamp(1.25rem, 3vw, 2rem);
+  background: var(--card);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-card);
+}
+
+.skeleton--heading {
+  width: min(240px, 50%);
+  height: 22px;
+}
+
+.skeleton-hero {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+}
+
+.skeleton--circle {
+  width: 72px;
+  height: 72px;
+  flex: none;
+  border-radius: 50%;
+}
+
+.skeleton-hero__text {
+  display: grid;
+  flex: 1;
+  gap: 0.6rem;
+}
+
+.skeleton--temp {
+  width: min(180px, 60%);
+  height: 52px;
+}
+
+.skeleton--line {
+  width: min(260px, 80%);
+  height: 14px;
+}
+
+.skeleton-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+
+.skeleton--tile {
+  height: 64px;
+  border-radius: var(--radius-md);
+}
+
+.skeleton-forecast {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+
+.skeleton--forecast {
+  height: 118px;
+  border-radius: var(--radius-md);
+}
+
+.loading__text {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  font-size: 0.95rem;
+  color: rgba(224, 242, 254, 0.9);
+}
+
+@media (min-width: 620px) {
+  .skeleton-metrics {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .skeleton-forecast {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .skeleton-metrics {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .skeleton-forecast {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+}
+
+
+/* ------------------------------------------------------------
+   08. EMPTY STATE (first visit)
+   "Frosted glass" panel: translucent white + backdrop blur.
+   ------------------------------------------------------------ */
+.empty-state {
+  margin-top: clamp(1.5rem, 4vw, 2.5rem);
+  padding: clamp(1.5rem, 4vw, 2.5rem);
+  text-align: center;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: var(--radius-xl);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.empty-state__icon {
+  display: block;
+  font-size: 3rem;
+  line-height: 1;
+  animation: float 6s ease-in-out infinite;
+}
+
+.empty-state__title {
+  margin-top: 0.75rem;
+  font-size: clamp(1.15rem, 2.5vw, 1.4rem);
+  color: #ffffff;
+}
+
+.empty-state__text {
+  max-width: 46ch;
+  margin: 0.5rem auto 0;
+  font-size: 0.95rem;
+  line-height: 1.6;
+  color: rgba(224, 242, 254, 0.82);
+  text-wrap: pretty;
+}
+
+.empty-state__chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 1.35rem;
+}
+
+.chip {
+  padding: 0.5rem 1rem;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.14);
+  color: #f1f8ff;
+  font-size: 0.88rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.18s var(--ease-out),
+              transform 0.18s var(--ease-out);
+}
+
+.chip:hover {
+  background: rgba(255, 255, 255, 0.26);
+  transform: translateY(-1px);
+}
+
+.chip:focus-visible {
+  outline-color: #ffffff;
+}
+
+
+/* ------------------------------------------------------------
+   09. CURRENT WEATHER CARD
+   ------------------------------------------------------------ */
+.weather {
+  display: grid;
+  gap: clamp(1rem, 2.5vw, 1.5rem);
+  margin-top: clamp(1.5rem, 4vw, 2.5rem);
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-card);
+}
+
+.current {
+  padding: clamp(1.25rem, 3vw, 2rem);
+  animation: rise-in 0.5s var(--ease-out) both;
+}
+
+.current__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.current__city {
+  font-size: clamp(1.2rem, 2.5vw, 1.5rem);
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+.current__meta {
+  margin-top: 0.25rem;
+  font-size: 0.85rem;
+  color: var(--ink-muted);
+}
+
+.current__updated {
+  padding: 0.3rem 0.7rem;
+  border-radius: var(--radius-pill);
+  background: rgba(37, 99, 235, 0.09);
+  color: #1d4ed8;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.current__body {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(0.75rem, 2vw, 1.5rem);
+  padding-block: 1.15rem;
+}
+
+.current__icon {
+  font-size: clamp(3.2rem, 11vw, 5rem);
+  line-height: 1;
+  filter: drop-shadow(0 8px 14px rgba(11, 37, 69, 0.22));
+  animation: float 6s ease-in-out infinite;
+}
+
+/* Big number styling: tight tracking + tabular figures so the
+   layout does not jitter when values change. */
+.current__temp {
+  font-size: clamp(2.75rem, 8vw, 4rem);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.current__unit {
+  margin-left: 0.1rem;
+  font-size: 0.42em;
+  font-weight: 600;
+  vertical-align: top;
+  color: var(--ink-muted);
+}
+
+.current__description {
+  margin-top: 0.4rem;
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: var(--ink-body);
+}
+
+.current__feels {
+  margin-top: 0.3rem;
+  font-size: 0.9rem;
+  color: var(--ink-soft);
+}
+
+.current__range {
+  margin-top: 0.1rem;
+  font-size: 0.88rem;
+  color: var(--ink-muted);
+}
+
+
+/* ------------------------------------------------------------
+   10. METRIC GRID
+   A <dl> styled as cards. 2 columns on phones, 3 on tablets,
+   6 in a single row on desktop.
+   ------------------------------------------------------------ */
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+
+.metric {
+  min-width: 0;
+  padding: 0.75rem 0.85rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: linear-gradient(180deg, var(--surface-subtle), #eef4fb);
+}
+
+.metric__label {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.metric__icon {
+  font-size: 0.95rem;
+  letter-spacing: 0;
+}
+
+.metric__value {
+  margin-top: 0.35rem;
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Wind direction sits on its own line under the speed. */
+.metric__extra {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--ink-muted);
+}
+
+.metric__value--small {
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+@media (min-width: 620px) {
+  .metrics {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .metrics {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+
+/* ------------------------------------------------------------
+   11. 7-DAY FORECAST
+   ------------------------------------------------------------ */
+.forecast {
+  padding: clamp(1.15rem, 3vw, 1.75rem);
+  background: var(--card);
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-card);
+  animation: rise-in 0.55s 0.06s var(--ease-out) both;
+}
+
+.forecast__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.forecast__title {
+  font-size: 1.15rem;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+.forecast__note {
+  font-size: 0.8rem;
+  color: var(--ink-muted);
+}
+
+.forecast__list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+
+.forecast__item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.9rem 0.6rem;
+  text-align: center;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: linear-gradient(180deg, var(--surface-subtle), #eef4fb);
+  transition: transform 0.2s var(--ease-out),
+              box-shadow 0.2s var(--ease-out),
+              border-color 0.2s var(--ease-out);
+  animation: rise-in 0.45s var(--ease-out) both;
+}
+
+.forecast__item:hover {
+  transform: translateY(-3px);
+  border-color: rgba(37, 99, 235, 0.35);
+  box-shadow: 0 12px 22px -10px rgba(11, 37, 69, 0.4);
+}
+
+/* Odd item count: the final tile spans the whole row instead of
+   leaving a visible hole. Overridden at 7 columns below. */
+.forecast__item:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
+.forecast__day {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.forecast__day-name {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.forecast__day-date {
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+}
+
+.forecast__icon {
+  font-size: 1.9rem;
+  line-height: 1;
+}
+
+/* Fixed min-height keeps descriptions of different lengths from
+   shifting the temperature row between cards. */
+.forecast__description {
+  min-height: 2.5em;
+  font-size: 0.78rem;
+  line-height: 1.25;
+  color: var(--ink-muted);
+  text-wrap: balance;
+}
+
+.forecast__temps {
+  font-size: 0.95rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.forecast__max {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.forecast__min {
+  margin-left: 0.1rem;
+  font-weight: 500;
+  color: var(--ink-muted);
+}
+
+.forecast__precip {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.75rem;
+  color: #0369a1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Stagger the entrance of each tile, 45ms apart. */
+.forecast__item:nth-child(1) { animation-delay: 0.05s; }
+.forecast__item:nth-child(2) { animation-delay: 0.095s; }
+.forecast__item:nth-child(3) { animation-delay: 0.14s; }
+.forecast__item:nth-child(4) { animation-delay: 0.185s; }
+.forecast__item:nth-child(5) { animation-delay: 0.23s; }
+.forecast__item:nth-child(6) { animation-delay: 0.275s; }
+.forecast__item:nth-child(7) { animation-delay: 0.32s; }
+
+@media (min-width: 620px) {
+  .forecast__list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .forecast__list {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+
+  .forecast__item:last-child:nth-child(odd) {
+    grid-column: auto;
+  }
+}
+
+
+/* ------------------------------------------------------------
+   12. FOOTER
+   ------------------------------------------------------------ */
+.site-footer {
+  margin-top: auto;
+  padding-block: 1.25rem 2rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.site-footer__inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem 1rem;
+  font-size: 0.8rem;
+  color: rgba(224, 242, 254, 0.72);
+}
+
+.site-footer a {
+  color: #e0f2fe;
+  text-underline-offset: 2px;
+}
+
+.site-footer a:hover {
+  color: #ffffff;
+}
+
+.site-footer a:focus-visible {
+  outline-color: #ffffff;
+}
+
+.noscript {
+  margin: 0;
+  padding: 0.9rem 1rem;
+  background: #fff1f2;
+  color: #9f1239;
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+
+/* ------------------------------------------------------------
+   13. KEYFRAMES & REDUCED MOTION
+   ------------------------------------------------------------ */
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+/* Respect the OS "reduce motion" setting. Animations are reduced
+   to a hair's width rather than removed, so any future
+   animationend listeners still fire. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}

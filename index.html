@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="WeatherNow — a fast, responsive weather dashboard with live current conditions and a 7-day forecast for any city. Powered by Open-Meteo." />
+  <meta name="theme-color" content="#0b1220" />
+  <title>WeatherNow — 7-Day Weather Forecast</title>
+
+  <!-- Inline SVG favicon: no extra file or network request -->
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⛅</text></svg>" />
+
+  <!-- Warm up connections to the APIs we will call -->
+  <link rel="preconnect" href="https://geocoding-api.open-meteo.com" />
+  <link rel="preconnect" href="https://api.open-meteo.com" />
+
+  <link rel="stylesheet" href="css/style.css" />
+
+  <!--
+    Script order matters: with "defer", files run top-to-bottom after the
+    HTML is parsed.
+      1. weather.js  -> API calls + WMO code mapping (no DOM access)
+      2. ui.js       -> reads/writes the DOM
+      3. app.js      -> wires the two together (event listeners, flow)
+  -->
+  <script src="js/weather.js" defer></script>
+  <script src="js/ui.js" defer></script>
+  <script src="js/app.js" defer></script>
+</head>
+
+<body>
+  <!-- Keyboard users can jump straight past the header -->
+  <a class="skip-link" href="#main">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="container site-header__inner">
+      <a class="brand" href="./" aria-label="WeatherNow home">
+        <svg class="brand__mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+          <circle cx="12" cy="12" r="6" fill="currentColor" opacity="0.95" />
+          <path d="M9 25a5 5 0 0 1 .6-10 7 7 0 0 1 13.3 1.6A4.2 4.2 0 0 1 22 25H9Z"
+                fill="currentColor" opacity="0.45" />
+        </svg>
+        <span class="brand__name">Weather<span class="brand__accent">Now</span></span>
+      </a>
+
+      <p class="site-header__tagline">Live weather, anywhere in the world</p>
+    </div>
+  </header>
+
+  <main id="main" class="container main">
+
+    <!-- ================= SEARCH ================= -->
+    <section class="search" aria-labelledby="search-heading">
+      <h1 id="search-heading" class="search__title">Check the weather before you step out</h1>
+      <p class="search__subtitle">
+        Search any city to see current conditions and a 7-day forecast.
+      </p>
+
+      <form id="search-form" class="search-form" role="search" novalidate>
+        <div class="search-form__field">
+          <span class="search-form__icon" aria-hidden="true">🔍</span>
+
+          <label class="visually-hidden" for="city-input">City name</label>
+          <input
+            id="city-input"
+            class="search-form__input"
+            type="search"
+            name="city"
+            placeholder="e.g. Mumbai, London, Tokyo"
+            autocomplete="off"
+            autocapitalize="words"
+            spellcheck="false"
+            aria-describedby="search-hint"
+            required
+          />
+        </div>
+
+        <button id="search-button" class="btn btn--primary" type="submit">
+          <span class="spinner" aria-hidden="true"></span>
+          <span class="btn__label">Search</span>
+        </button>
+      </form>
+
+      <p id="search-hint" class="search__hint">
+        Tip: a plain city name works best. Add a country when names repeat, e.g. “Springfield, US”.
+      </p>
+
+      <!-- Error / warning messages are announced by screen readers -->
+      <div id="error-banner" class="alert alert--error" role="alert" hidden>
+        <span class="alert__icon" aria-hidden="true">⚠️</span>
+        <p id="error-message" class="alert__text"></p>
+      </div>
+    </section>
+
+    <!-- ================= LOADING ================= -->
+    <section id="loading" class="loading" role="status" aria-live="polite" hidden>
+      <!-- Grey shapes that mimic the real card, so the layout does not
+           jump when data arrives. Hidden from screen readers; only the
+           text below is announced. -->
+      <div class="skeleton-card" aria-hidden="true">
+        <div class="skeleton skeleton--heading"></div>
+
+        <div class="skeleton-hero">
+          <div class="skeleton skeleton--circle"></div>
+          <div class="skeleton-hero__text">
+            <div class="skeleton skeleton--temp"></div>
+            <div class="skeleton skeleton--line"></div>
+          </div>
+        </div>
+
+        <div class="skeleton-metrics">
+          <div class="skeleton skeleton--tile"></div>
+          <div class="skeleton skeleton--tile"></div>
+          <div class="skeleton skeleton--tile"></div>
+          <div class="skeleton skeleton--tile"></div>
+          <div class="skeleton skeleton--tile"></div>
+          <div class="skeleton skeleton--tile"></div>
+        </div>
+
+        <div class="skeleton-forecast">
+          <div class="skeleton skeleton--forecast"></div>
+          <div class="skeleton skeleton--forecast"></div>
+          <div class="skeleton skeleton--forecast"></div>
+          <div class="skeleton skeleton--forecast"></div>
+          <div class="skeleton skeleton--forecast"></div>
+          <div class="skeleton skeleton--forecast"></div>
+          <div class="skeleton skeleton--forecast"></div>
+        </div>
+      </div>
+
+      <p class="loading__text">
+        <span class="spinner" aria-hidden="true"></span>
+        Fetching the latest weather…
+      </p>
+    </section>
+
+    <!-- ================= EMPTY STATE (first visit) ================= -->
+    <section id="empty-state" class="empty-state">
+      <span class="empty-state__icon" aria-hidden="true">🌤️</span>
+      <h2 class="empty-state__title">No city selected yet</h2>
+      <p class="empty-state__text">
+        Use the search box above to load live weather. Here are a few ideas:
+      </p>
+      <ul class="empty-state__chips">
+        <li><button class="chip" type="button" data-city="New Delhi">New Delhi</button></li>
+        <li><button class="chip" type="button" data-city="London">London</button></li>
+        <li><button class="chip" type="button" data-city="Tokyo">Tokyo</button></li>
+        <li><button class="chip" type="button" data-city="New York">New York</button></li>
+      </ul>
+    </section>
+
+    <!-- ================= RESULTS ================= -->
+    <section id="weather" class="weather" aria-label="Weather results" aria-live="polite" hidden>
+
+      <!-- ---------- Current conditions ---------- -->
+      <article class="card current">
+        <header class="current__header">
+          <div>
+            <h2 id="current-city" class="current__city">—</h2>
+            <p id="current-meta" class="current__meta">—</p>
+          </div>
+          <p id="current-updated" class="current__updated">Updated —</p>
+        </header>
+
+        <div class="current__body">
+          <p id="current-icon" class="current__icon" role="img" aria-label="Weather condition">🌡️</p>
+
+          <div class="current__reading">
+            <p class="current__temp">
+              <span id="current-temp">—</span><span class="current__unit">°C</span>
+            </p>
+            <p id="current-description" class="current__description">—</p>
+            <p class="current__feels">
+              Feels like <span id="current-feels">—</span>°C
+            </p>
+            <p class="current__range">
+              High <span id="current-high">—</span>° / Low <span id="current-low">—</span>°
+            </p>
+          </div>
+        </div>
+
+        <dl class="metrics">
+          <div class="metric">
+            <dt class="metric__label">
+              <span class="metric__icon" aria-hidden="true">💧</span>Humidity
+            </dt>
+            <dd class="metric__value"><span id="current-humidity">—</span>%</dd>
+          </div>
+
+          <div class="metric">
+            <dt class="metric__label">
+              <span class="metric__icon" aria-hidden="true">🌬️</span>Wind
+            </dt>
+            <dd class="metric__value">
+              <span id="current-wind">—</span> km/h
+              <span id="current-wind-direction" class="metric__extra">—</span>
+            </dd>
+          </div>
+
+          <div class="metric">
+            <dt class="metric__label">
+              <span class="metric__icon" aria-hidden="true">🌧️</span>Precipitation
+            </dt>
+            <dd class="metric__value"><span id="current-precipitation">—</span> mm</dd>
+          </div>
+
+          <div class="metric">
+            <dt class="metric__label">
+              <span class="metric__icon" aria-hidden="true">🌅</span>Sunrise
+            </dt>
+            <dd class="metric__value" id="current-sunrise">—</dd>
+          </div>
+
+          <div class="metric">
+            <dt class="metric__label">
+              <span class="metric__icon" aria-hidden="true">🌇</span>Sunset
+            </dt>
+            <dd class="metric__value" id="current-sunset">—</dd>
+          </div>
+
+          <div class="metric">
+            <dt class="metric__label">
+              <span class="metric__icon" aria-hidden="true">🧭</span>Coordinates
+            </dt>
+            <dd class="metric__value metric__value--small" id="current-coordinates">—</dd>
+          </div>
+        </dl>
+      </article>
+
+      <!-- ---------- 7-day forecast ---------- -->
+      <section class="forecast" aria-labelledby="forecast-heading">
+        <div class="forecast__header">
+          <h2 id="forecast-heading" class="forecast__title">7-day forecast</h2>
+          <p class="forecast__note">Daily highs, lows and chance of precipitation</p>
+        </div>
+
+        <!-- ui.js clones this template once per forecast day -->
+        <ul id="forecast-list" class="forecast__list"></ul>
+
+        <template id="forecast-item-template">
+          <li class="forecast__item">
+            <p class="forecast__day">
+              <span class="forecast__day-name"></span>
+              <span class="forecast__day-date"></span>
+            </p>
+            <p class="forecast__icon" role="img" aria-label=""></p>
+            <p class="forecast__description"></p>
+            <p class="forecast__temps">
+              <span class="forecast__max"></span>
+              <span class="forecast__min"></span>
+            </p>
+            <p class="forecast__precip">
+              <span aria-hidden="true">💧</span>
+              <span class="forecast__precip-value"></span>
+            </p>
+          </li>
+        </template>
+      </section>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container site-footer__inner">
+      <p class="site-footer__credit">
+        Weather data by
+        <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>
+        (CC BY 4.0). Times are shown in the city’s local timezone.
+      </p>
+      <p class="site-footer__built">Built with HTML, CSS &amp; Vanilla JavaScript.</p>
+    </div>
+  </footer>
+
+  <noscript>
+    <p class="noscript">
+      WeatherNow needs JavaScript enabled to fetch live weather data.
+    </p>
+  </noscript>
+</body>
+</html>
